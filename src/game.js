@@ -89,7 +89,10 @@
 
   // ---------- recorded sound effects (sound/sound_fx) ----------
   // name -> file; a sample, once loaded, replaces the synth sound of the same name
-  const SAMPLES = { flykick: { url: 'sound/sound_fx/fly-kick.mp3', vol: 0.9 } };
+  const SAMPLES = {
+    flykick: { url: 'sound/sound_fx/fly-kick.mp3', vol: 0.9 },
+    superpunch: { url: 'sound/sound_fx/flying-punch.mp3', vol: 0.9 },
+  };
   for (const sm of Object.values(SAMPLES)) fetch(sm.url).then(r => r.ok ? r.arrayBuffer() : null).then(b => { sm.raw = b; decodeSamples(); }).catch(() => {});
   function decodeSamples() {
     if (!actx) return;
@@ -175,7 +178,7 @@
       s.connect(bp); bp.connect(g); g.connect(out); s.start(t); s.stop(t + dur + 0.02);
     };
     switch (type) {
-      case 'whoosh': case 'flykick': noise(0.12, 0.18, 900, 3000); break;
+      case 'whoosh': case 'flykick': case 'superpunch': noise(0.12, 0.18, 900, 3000); break;
       case 'hit': tone('sine', 170, 55, 0.13, 0.5); noise(0.05, 0.25, 2500, 900); break;
       case 'heavy': tone('sine', 120, 38, 0.24, 0.6); noise(0.1, 0.35, 1800, 300); break;
       case 'jump': tone('square', 260, 620, 0.12, 0.05); break;
@@ -342,7 +345,7 @@
     const a = ATTACKS[name];
     player.atk = { name, a, id: ++atkId, hits: new Set() };
     player.t = 0;
-    sfx(name === 'jkick' ? 'flykick' : 'whoosh');
+    sfx(name === 'jkick' ? 'flykick' : name === 'super' ? 'superpunch' : 'whoosh');
   }
 
   function hurtEnemy(e, dmg, heavy, dir) {
