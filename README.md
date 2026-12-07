@@ -35,7 +35,8 @@ art/wicksextra.svg    Wicksextra (artist's original)
 art/wicksextra-clean.svg   same art with see-through under-arm gaps (used by the game)
 art/scene/            trees and rocks extracted from the park scene in p34nut.svg
 art/*.jpg             reference images
-sound/level.mp3       level music (loops during the stage)
+sound/level.mp3       level music: "Glider" (loops during the stage)
+sound/last-dungeon.mp3  previous level track, kept for later (e.g. boss music)
 sound/title.mp3       title music (made from the .wav original in sound/)
 ```
 
