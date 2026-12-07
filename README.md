@@ -34,6 +34,7 @@ art/wicksextra-clean.svg   same art with see-through under-arm gaps (used by the
 art/scene/            trees and rocks extracted from the park scene in p34nut.svg
 art/*.jpg             reference images
 sound/level.mp3       level music (loops during the stage)
+sound/title.mp3       title music (made from the .wav original in sound/)
 ```
 
 ## Run it on a PC

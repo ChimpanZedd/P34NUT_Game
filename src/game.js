@@ -86,45 +86,52 @@
     decodeMusic();
   }
 
-  // ---------- music (level track, looped gaplessly with WebAudio) ----------
-  const music = { raw: null, buf: null, src: null, gain: null, want: false, loopStart: 0, loopEnd: 0 };
-  fetch('sound/level.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(b => { music.raw = b; decodeMusic(); }).catch(() => {});
-  function decodeMusic() {
-    if (!actx || !music.raw || music.buf || music.decoding) return;
-    music.decoding = true;
-    const done = (buf) => {
-      music.buf = buf;
-      // skip the encoder's silent padding so the loop has no gap
-      const ch = buf.getChannelData(0), th = 0.0015;
-      let a = 0, b = ch.length - 1;
-      while (a < ch.length && Math.abs(ch[a]) < th) a++;
-      while (b > a && Math.abs(ch[b]) < th) b--;
-      music.loopStart = a / buf.sampleRate; music.loopEnd = (b + 1) / buf.sampleRate;
-      if (music.want) playMusic();
-    };
-    const p = actx.decodeAudioData(music.raw.slice(0), done, () => { music.decoding = false; });
-    if (p && p.catch) p.catch(() => { music.decoding = false; });
+  // ---------- music (title + level tracks, looped gaplessly with WebAudio) ----------
+  const music = { tracks: { title: { url: 'sound/title.mp3' }, level: { url: 'sound/level.mp3' } }, src: null, gain: null, want: null, cur: null };
+  for (const [name, tr] of Object.entries(music.tracks)) {
+    fetch(tr.url).then(r => r.ok ? r.arrayBuffer() : null).then(b => { tr.raw = b; decodeMusic(); }).catch(() => {});
+    tr.name = name;
   }
-  function playMusic() {
-    music.want = true;
-    if (!actx || !music.buf || !settings.music) return;
-    stopMusic(0);
-    if (!music.gain) { music.gain = actx.createGain(); music.gain.connect(actx.destination); }
+  function decodeMusic() {
+    if (!actx) return;
+    for (const tr of Object.values(music.tracks)) {
+      if (!tr.raw || tr.buf || tr.decoding) continue;
+      tr.decoding = true;
+      const done = (buf) => {
+        tr.buf = buf;
+        // skip the encoder's silent padding so the loop has no gap
+        const ch = buf.getChannelData(0), th = 0.0015;
+        let a = 0, b = ch.length - 1;
+        while (a < ch.length && Math.abs(ch[a]) < th) a++;
+        while (b > a && Math.abs(ch[b]) < th) b--;
+        tr.loopStart = a / buf.sampleRate; tr.loopEnd = (b + 1) / buf.sampleRate;
+        if (music.want === tr.name && !music.src) playMusic(tr.name);
+      };
+      const p = actx.decodeAudioData(tr.raw.slice(0), done, () => { tr.decoding = false; });
+      if (p && p.catch) p.catch(() => { tr.decoding = false; });
+    }
+  }
+  function playMusic(name) {
+    music.want = name;
+    const tr = music.tracks[name];
+    if (!actx || !tr || !tr.buf || !settings.music) return;
+    stopMusic(music.src ? 0.3 : 0);
+    const g = actx.createGain(); g.connect(actx.destination);
     const t = actx.currentTime;
-    music.gain.gain.cancelScheduledValues(t); music.gain.gain.setValueAtTime(0.0001, t); music.gain.gain.exponentialRampToValueAtTime(0.5, t + 0.6);
-    const s = actx.createBufferSource(); s.buffer = music.buf; s.loop = true;
-    s.loopStart = music.loopStart; s.loopEnd = music.loopEnd;
-    s.connect(music.gain); s.start(t, music.loopStart);
-    music.src = s;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.6);
+    const s = actx.createBufferSource(); s.buffer = tr.buf; s.loop = true;
+    s.loopStart = tr.loopStart; s.loopEnd = tr.loopEnd;
+    s.connect(g); s.start(t, tr.loopStart);
+    music.src = s; music.gain = g; music.cur = name;
   }
   function stopMusic(fade) {
     if (!music.src) return;
-    const s = music.src; music.src = null;
+    const s = music.src, g = music.gain; music.src = null; music.cur = null;
     const t = actx.currentTime;
-    if (fade) { music.gain.gain.cancelScheduledValues(t); music.gain.gain.setValueAtTime(music.gain.gain.value, t); music.gain.gain.linearRampToValueAtTime(0, t + fade); }
+    if (fade) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); }
     try { s.stop(t + (fade || 0)); } catch (e) { /* already stopped */ }
   }
-  function endMusic() { music.want = false; stopMusic(1.5); }
+  function endMusic() { music.want = null; stopMusic(1.5); }
   let noiseBuf = null;
   function sfx(type) {
     if (!actx || !settings.sound) return;
@@ -236,7 +243,7 @@
   mSound.addEventListener('click', () => { settings.sound = !settings.sound; store.set('sound', settings.sound); syncMenu(); });
   mMusic.addEventListener('click', () => {
     settings.music = !settings.music; store.set('music', settings.music); syncMenu();
-    if (settings.music) { if (music.want) playMusic(); } else stopMusic(0.2);
+    if (settings.music) { if (music.want) playMusic(music.want); } else stopMusic(0.2);
   });
 
   // ---------- world ----------
@@ -278,10 +285,16 @@
     Object.assign(game, { mode: 'play', t: 0, camX: 0, shake: 0, hitstop: 0, wave: 0, locked: false, spawnQ: [], spawnT: 0,
       enemies: [], fx: [], pickups: [], score: 0, lives: 3, goT: 0, msg: 'Stage 1: the park', msgT: 2.2, lastHit: null, overT: 0 });
     showControls(true);
-    playMusic();
+    playMusic('level');
   }
   function startFromScreen() {
-    if (game.mode === 'title' || ((game.mode === 'over' || game.mode === 'clear') && game.overT > 1.2)) newGame();
+    if (game.mode === 'title') {
+      // first tap unlocks sound and starts the title music; the next tap starts the game
+      if (!game.armed) { game.armed = true; game.armT = game.t; playMusic('title'); return; }
+      if (game.t - game.armT > 0.35) newGame();
+      return;
+    }
+    if ((game.mode === 'over' || game.mode === 'clear') && game.overT > 1.2) newGame();
   }
 
   function spawn(type, side) {
@@ -818,6 +831,7 @@
     ctx.save(); ctx.font = `15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ba0000'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4;
     ctx.strokeText('VS THE WICKSEXTRA', VW / 2, 98); ctx.fillText('VS THE WICKSEXTRA', VW / 2, 98); ctx.restore();
     if (game.mode === 'loading') bigText(game.loadErr || 'Loading…', VH * 0.6, 18, 1);
+    else if (!game.armed) bigText(touchUI ? 'Tap to begin' : 'Press Enter to begin', VH * 0.6, 20, 0.55 + 0.45 * Math.abs(Math.sin(game.t * 2.5)));
     else if (Math.floor(game.t * 2) % 2 === 0) bigText(touchUI ? 'Tap to start' : 'Press Enter to start', VH * 0.6, 20, 1);
   }
 
