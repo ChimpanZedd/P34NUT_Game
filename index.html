@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1c1c1c">
+<title>P34NUT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a 1930s rubber-hose cartoon reel, scratchy and playful, punctuated by red danger.
+IDEA: an old cinema screen: grainy grey film, the Wicksextra mob the only colour on it.
+PICTURE: the game canvas itself, full screen, P34NUT and the mob drawn from the artist's own SVGs.
+COLOUR and TYPE: greys from the artist's park scene, white gloves, Wicksextra red #ba0000; Luckiest Guy title-card lettering.
+LAYOUT: landscape stage edge to edge; D-pad bottom left, Punch/Jump/Kick bottom right, pause top centre.
+*/
+:root{color-scheme:dark;--ink:#f2f2f2;--panel:#1c1c1c;--red:#ba0000}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#111;color:var(--ink);overflow:hidden;font:16px/1.4 "Luckiest Guy",Impact,system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;background:#111}
+.ui{position:fixed;z-index:2}
+#pauseBtn{top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.55);background:rgba(0,0,0,.35);color:#fff;font:18px/1 system-ui,sans-serif;display:none}
+#pad{left:max(18px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.10) 0 30%,rgba(0,0,0,.34) 31%);border:2px solid rgba(255,255,255,.4);display:none;touch-action:none}
+#pad i{position:absolute;width:0;height:0;border:11px solid transparent;opacity:.75}
+#pad .u{left:64px;top:8px;border-bottom:14px solid #fff;border-top:0}
+#pad .d{left:64px;bottom:8px;border-top:14px solid #fff;border-bottom:0}
+#pad .l{top:64px;left:8px;border-right:14px solid #fff;border-left:0}
+#pad .r{top:64px;right:8px;border-left:14px solid #fff;border-right:0}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#e9e9e9;
+  border:3px solid #000;box-shadow:0 3px 0 rgba(0,0,0,.5);transition:transform .05s}
+#btns{right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:210px;height:170px;display:none}
+.b{position:absolute;width:74px;height:74px;border-radius:50%;border:3px solid #000;background:#ececec;color:#111;
+  font:15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.02em;box-shadow:0 4px 0 rgba(0,0,0,.55);touch-action:none;padding:0}
+.b.on{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.55);background:#bdbdbd}
+#bPunch{right:0;bottom:6px;width:84px;height:84px;background:var(--red);color:#fff;font-size:17px}
+#bPunch.on{background:#8a0000}
+#bKick{right:94px;bottom:0}
+#bJump{right:52px;bottom:94px}
+#hint{left:50%;bottom:10px;transform:translateX(-50%);font:13px/1.3 system-ui,sans-serif;color:rgba(255,255,255,.7);white-space:nowrap;display:none}
+#menu{inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:5}
+#menu .card{background:#e8e8e8;color:#111;border:4px solid #000;border-radius:18px;padding:22px 26px;min-width:250px;text-align:center;box-shadow:0 8px 0 #000}
+#menu h2{margin:0 0 14px;font:400 34px/1.05 "Luckiest Guy",Impact,sans-serif}
+#menu button{display:block;width:100%;min-height:46px;margin:8px 0;border:3px solid #000;border-radius:12px;background:#fff;color:#111;
+  font:18px/1 "Luckiest Guy",Impact,sans-serif;cursor:pointer}
+#menu button.primary{background:var(--red);color:#fff}
+#menu button:focus-visible,.b:focus-visible,#pauseBtn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#rotate{inset:0;display:none;z-index:9;background:#1c1c1c;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:24px}
+#rotate b{font:400 30px/1.1 "Luckiest Guy",Impact,sans-serif}
+#rotate span{font:15px/1.4 system-ui,sans-serif;color:#bbb}
+#rotate svg{width:90px;height:90px}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="P34NUT game"></canvas>
+<button id="pauseBtn" class="ui" aria-label="Pause">II</button>
+<div id="pad" class="ui" aria-label="D-pad"><i class="u"></i><i class="d"></i><i class="l"></i><i class="r"></i><div id="knob"></div></div>
+<div id="btns" class="ui">
+  <button class="b" id="bJump" data-k="jump" aria-label="Jump">JUMP</button>
+  <button class="b" id="bKick" data-k="kick" aria-label="Kick">KICK</button>
+  <button class="b" id="bPunch" data-k="punch" aria-label="Punch">PUNCH</button>
+</div>
+<div id="hint" class="ui">Move: arrows / WASD · Punch: J · Jump: K · Kick: L · Pause: P</div>
+<div id="menu" class="ui" role="dialog" aria-label="Paused">
+  <div class="card">
+    <h2>Paused</h2>
+    <button id="mResume" class="primary">Resume</button>
+    <button id="mRestart">Restart</button>
+    <button id="mGrain">Film grain: on</button>
+    <button id="mSound">Sound: on</button>
+  </div>
+</div>
+<div id="rotate" class="ui">
+  <svg viewBox="0 0 100 100" aria-hidden="true"><rect x="30" y="12" width="40" height="70" rx="7" fill="none" stroke="#fff" stroke-width="5"/><path d="M18 74 A36 36 0 0 0 54 92" fill="none" stroke="#ba0000" stroke-width="5"/><path d="M50 84 l6 8 -9 4" fill="none" stroke="#ba0000" stroke-width="5"/></svg>
+  <b>Turn your phone sideways</b>
+  <span>P34NUT plays in landscape.</span>
+</div>
+<script src="src/game.js"></script>
+</body>
+</html>
