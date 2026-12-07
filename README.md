@@ -9,9 +9,11 @@ The game is grayscale like an old 1930s cartoon, with film grain on. The Wicksex
 | Action | Phone | Keyboard |
 |---|---|---|
 | Move (left/right, up/down the path) | D-pad | Arrow keys / WASD |
-| Punch (press 3× for a combo) | **PUNCH** | J or Z |
-| Jump | **JUMP** | K, X or Space |
-| Kick (in the air: jump kick) | **KICK** | L or C |
+| Jump | **JUMP** | J or Space |
+| Punch (press 3× for a combo) | **PUNCH** | K or Z |
+| Kick | **KICK** | L or X |
+| Superman punch (jump, then punch) | **JUMP** → **PUNCH** | J → K |
+| Jump kick (jump, then kick) | **JUMP** → **KICK** | J → L |
 | Pause | **II** button | P or Esc |
 
 - Clear each wave of Wicksextra, then follow the **GO ➜** arrow.

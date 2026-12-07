@@ -175,11 +175,11 @@
     audioInit();
     if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); e.preventDefault(); }
     if (e.repeat) return;
-    if (e.code === 'KeyJ' || e.code === 'KeyZ') press('punch');
-    if (e.code === 'KeyK' || e.code === 'KeyX' || e.code === 'Space') { press('jump'); e.preventDefault(); }
-    if (e.code === 'KeyL' || e.code === 'KeyC') press('kick');
+    if (e.code === 'KeyJ' || e.code === 'Space') { press('jump'); e.preventDefault(); }
+    if (e.code === 'KeyK' || e.code === 'KeyZ') press('punch');
+    if (e.code === 'KeyL' || e.code === 'KeyX') press('kick');
     if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
-    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ') startFromScreen();
+    if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyJ' || e.code === 'KeyK') startFromScreen();
   });
   addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
   addEventListener('blur', () => { keys.clear(); if (game.mode === 'play') togglePause(true); });
@@ -313,6 +313,7 @@
     hook: { dur: 0.36, a0: 0.1, a1: 0.2, reach: 50, dmg: 11, heavy: true, kind: 'punch' },
     kick: { dur: 0.4, a0: 0.12, a1: 0.24, reach: 58, dmg: 12, heavy: true, kind: 'kick' },
     jkick: { dur: 9, a0: 0.04, a1: 9, reach: 52, dmg: 13, heavy: true, kind: 'kick' },
+    super: { dur: 9, a0: 0.03, a1: 9, reach: 74, dmg: 15, heavy: true, kind: 'super' },
   };
   function startAttack(name) {
     const a = ATTACKS[name];
@@ -340,7 +341,7 @@
   function hurtPlayer(dmg, dir, knock) {
     const p = player;
     if (p.inv > 0 || p.state === 'down' || p.state === 'getup' || p.state === 'ko') return;
-    p.hp -= dmg; p.flash = 0.15; p.atk = null; p.combo = 0;
+    p.hp -= dmg; p.flash = 0.15; p.atk = null; p.combo = 0; p.sup = false; p.jk = false;
     game.hitstop = 0.06; game.shake = Math.max(game.shake, knock ? 6 : 3);
     sfx('hurt'); addFx('slash', p.x, p.z, p.y + 70, false, -dir);
     if (p.hp <= 0 || knock || p.y > 0) {
@@ -380,7 +381,7 @@
   function updatePlayer(dt) {
     const p = player;
     p.t += dt; p.flash = Math.max(0, p.flash - dt); p.inv = Math.max(0, p.inv - dt); p.comboT = Math.max(0, p.comboT - dt);
-    const busy = p.atk && p.atk.name !== 'jkick';
+    const busy = p.atk && p.atk.name !== 'jkick' && p.atk.name !== 'super';
     switch (p.state) {
       case 'idle': case 'walk': {
         if (!busy) {
@@ -411,13 +412,19 @@
         break;
       }
       case 'jump': {
-        p.vx = input.dx * 120 * 0.9 || p.vx * 0.98; if (input.dx) p.face = input.dx > 0 ? 1 : -1;
-        p.vz = input.dz * 50;
-        p.vy -= GRAV * dt; p.y += p.vy * dt;
+        if (p.sup) { p.vz = 0; }                                  // superman punch: locked straight-line dive
+        else { p.vx = input.dx * 120 * 0.9 || p.vx * 0.98; if (input.dx) p.face = input.dx > 0 ? 1 : -1; p.vz = input.dz * 50; }
+        p.vy -= GRAV * (p.sup ? 0.75 : 1) * dt; p.y += p.vy * dt;
         if (!p.jk && take('kick')) { p.jk = true; startAttack('jkick'); }
-        if (p.y <= 0) { p.y = 0; p.vy = 0; p.state = 'idle'; p.atk = null; p.jk = false; sfx('land'); addFx('dust', p.x, p.z, 0); }
+        if (!p.jk && take('punch')) { p.jk = true; p.sup = true; startAttack('super'); p.vx = p.face * 260; p.vy = clamp(p.vy, 60, 160); }
+        if (p.y <= 0) {
+          p.y = 0; p.vy = 0; p.atk = null; p.jk = false; sfx('land');
+          if (p.sup) { p.sup = false; p.state = 'land'; p.t = 0; addFx('dust', p.x, p.z, 0, true); }
+          else { p.state = 'idle'; addFx('dust', p.x, p.z, 0); }
+        }
         break;
       }
+      case 'land': p.vx *= 0.86; if (p.t > 0.26) p.state = 'idle'; break;
       case 'hurt': p.vx *= 0.85; if (p.t > 0.32) p.state = 'idle'; break;
       case 'fall': {
         p.vy -= GRAV * dt; p.y += p.vy * dt; p.vx *= 0.99;
@@ -452,7 +459,7 @@
         if (a.hits.has(e) || e.hp <= 0 || e.state === 'air' || e.state === 'down' || e.state === 'enter' && (e.x < game.camX || e.x > game.camX + VW)) continue;
         const dx = (e.x - p.x) * p.face, dz = Math.abs(e.z - p.z);
         if (dz > 17 || dx < -6 || dx > a.a.reach + e.halfW) continue;
-        if (a.name === 'jkick' && p.y > e.d.h * 0.95) continue;
+        if ((a.name === 'jkick' || a.name === 'super') && p.y > e.d.h * 0.95) continue;
         a.hits.add(e);
         hurtEnemy(e, a.a.dmg, a.a.heavy, p.face);
       }
@@ -566,11 +573,16 @@
   function drawSprite(s, x, y, face, opts) {
     const o = opts || {};
     ctx.save();
-    ctx.translate(x, y);
-    if (o.rot) ctx.rotate(o.rot);
+    const py = o.py || 0;                       // rotate around a point py units above the feet
+    ctx.translate(x, y - py);
+    if (o.rot) ctx.rotate(o.rot * face);        // positive rot = lean toward the facing direction
+    ctx.translate(0, py);
     ctx.scale(face * (o.sx || 1), o.sy || 1);
     if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
+    if (o.before) o.before();
+    if (o.clip) { ctx.save(); o.clip(); ctx.clip(); }
     ctx.drawImage(o.flash ? s.flash : s.c, -s.ax * s.w, -s.ay * s.h, s.w, s.h);
+    if (o.clip) ctx.restore();
     if (o.after) o.after();
     ctx.restore();
   }
@@ -627,32 +639,63 @@
   const PH = 112; // character height in units
   function drawPlayer(p) {
     const s = sprite('p34nut', PH);
-    const k = PH / s.h / ART.p34nut.charFrac;        // 1 (helper for clarity)
-    let rot = 0, sx = 1, sy = 1, oy = 0, ox = 0;
+    let rot = 0, sx = 1, sy = 1, oy = 0, ox = 0, py = 0;
     const a = p.atk;
     const ap = a ? clamp(p.t / Math.min(a.a.dur, 0.45), 0, 1) : 0;
     switch (p.state) {
       case 'idle': sy = 1 + 0.012 * Math.sin(game.t * 3); sx = 2 - sy; break;
       case 'walk': oy = -Math.abs(Math.sin(p.walkT)) * 3.5; rot = 0.05 * Math.sin(p.walkT); break;
-      case 'jump': { const v = clamp(p.vy / 430, -1, 1); sy = 1 + v * 0.08; sx = 1 - v * 0.05; if (p.jk) rot = 0.28; break; }
+      case 'jump': {
+        const v = clamp(p.vy / 430, -1, 1);
+        if (p.sup) { py = 58; rot = Math.min(1.35, p.t * 9); }           // dive forward, fist first
+        else if (p.jk) { py = 50; rot = -0.22; }
+        else { sy = 1 + v * 0.08; sx = 1 - v * 0.05; }
+        break;
+      }
+      case 'land': py = 40; rot = 0.45 * (1 - p.t / 0.26); sy = 1 - 0.06 * (1 - p.t / 0.26); break;
       case 'hurt': rot = -0.18; ox = Math.sin(game.t * 80) * 1.5; break;
       case 'fall': rot = -0.5 - p.t * 2; break;
-      case 'down': rot = -Math.PI / 2; oy = 0; break;
+      case 'down': rot = -Math.PI / 2; break;
       case 'getup': rot = -Math.PI / 2 * (1 - p.t / 0.4); break;
     }
-    if (a && (p.state === 'idle' || p.state === 'walk')) rot = (a.a.kind === 'kick' ? -0.16 : 0.09) * Math.sin(ap * Math.PI);
-    if (p.state === 'down' || p.state === 'fall' || p.state === 'getup') oy -= 0;
+    if (a && (p.state === 'idle' || p.state === 'walk')) rot = (a.a.kind === 'kick' ? -0.12 : 0.09) * Math.sin(ap * Math.PI);
     const blink = p.inv > 0 && Math.floor(game.t * 14) % 2 === 0;
-    shadow(p.x, p.z, 22, p.y);
+    shadow(p.x, p.z, p.sup ? 30 : 22, p.y);
     if (blink) return;
-    drawSprite(s, p.x + ox, p.z - p.y + oy, p.face, { rot: rot * 1, sx, sy, flash: p.flash > 0, after: () => {
-      if (!a || p.flash > 0) return;
-      const ext = a.name === 'jkick' ? 1 : Math.sin(clamp((p.t - a.a.a0 * 0.4) / (a.a.dur * 0.75), 0, 1) * Math.PI);
-      if (a.a.kind === 'punch') drawPunch(ext, a.name === 'hook', k);
-      else drawKick(ext);
-    } });
+    const kicking = a && a.a.kind === 'kick';
+    const ext = !a ? 0 : (a.name === 'jkick' || a.name === 'super') ? Math.min(1, p.t / 0.08)
+      : Math.sin(clamp((p.t - a.a.a0 * 0.4) / (a.a.dur * 0.75), 0, 1) * Math.PI);
+    drawSprite(s, p.x + ox, p.z - p.y + oy, p.face, { rot, sx, sy, py, flash: p.flash > 0,
+      clip: kicking ? hideFrontLeg : null,
+      after: () => {
+        if (!a) return;
+        if (kicking) drawLeg(a.name === 'jkick' ? 0.3 + 0.1 * Math.sin(game.t * 20) : lerp(Math.PI / 2, -0.12, ext), p.flash > 0);
+        else if (p.flash > 0) return;
+        else if (a.a.kind === 'super') drawSuperArm(ext);
+        else drawPunch(ext, a.name === 'hook');
+      } });
   }
-  // limbs drawn in the sprite's local space: origin at feet, +x = facing direction
+  // Limbs are drawn in the sprite's local space: origin at the feet, +x = facing direction, units match the art.
+  // In p34nut.svg the legs split at y≈575; the front leg is x≥333 (art units). Local = (art - anchor) * 125.55/910.25.
+  const LEG = { hipX: 2.2, hipY: -39.4, len: 31, w: 6, cutX: -1.6, cutY: -39.6 };
+  function hideFrontLeg() {
+    ctx.beginPath();
+    ctx.rect(-200, -300, 400, 300 + LEG.cutY);          // everything above the crotch
+    ctx.rect(-200, LEG.cutY, 200 + LEG.cutX, 100);       // the back leg and its shoe
+  }
+  // ang: 0 = straight forward, PI/2 = straight down
+  function drawLeg(ang, flash) {
+    const fx = LEG.hipX + Math.cos(ang) * LEG.len, fy = LEG.hipY + Math.sin(ang) * LEG.len;
+    ctx.lineCap = 'round'; ctx.strokeStyle = flash ? '#fff' : '#000'; ctx.lineWidth = LEG.w;
+    ctx.beginPath(); ctx.moveTo(LEG.hipX, LEG.hipY); ctx.lineTo(fx, fy); ctx.stroke();
+    // shoe: sole faces along the leg, toe turned up as the leg swings forward
+    ctx.save(); ctx.translate(fx, fy); ctx.rotate(ang - Math.PI / 2);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(3.2, 2.2, 6.2, 3.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0.5, 0.2); ctx.quadraticCurveTo(3, 1.6, 6, 0.6); ctx.stroke();
+    ctx.restore();
+    if (!flash && ang < 0.5) speedLines(fx + 8, fy, 3);
+  }
   function drawPunch(ext, hook) {
     const sx = 4, sy = -80;                       // shoulder
     const fx = sx + 10 + ext * (hook ? 42 : 36), fy = sy + (hook ? -6 * ext : 3);
@@ -661,13 +704,15 @@
     glove(fx + 3, fy, hook ? 8 : 7);
     if (ext > 0.7) speedLines(fx + 10, fy, hook ? 3 : 2);
   }
-  function drawKick(ext) {
-    const hx = 0, hy = -42;
-    const fx = hx + 8 + ext * 46, fy = hy + 4 - ext * 10;
-    ctx.lineCap = 'round'; ctx.strokeStyle = '#000'; ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(fx, fy); ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(fx + 6, fy, 11, 6.5, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    if (ext > 0.7) speedLines(fx + 18, fy, 3);
+  // superman punch: arm thrust out past the head (the body is rotated, so "up" points forward)
+  function drawSuperArm(ext) {
+    const sx = 6, sy = -84, fx = 9, fy = -84 - 26 - 22 * ext;
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#000'; ctx.lineWidth = 7.5;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(fx, fy); ctx.stroke();
+    ctx.save(); ctx.translate(fx, fy - 4); ctx.rotate(-Math.PI / 2); glove(0, 0, 9); ctx.restore();
+    // wind streaks trailing along the body
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) { const x = -10 + i * 6, y0 = 6 + Math.abs(Math.sin(game.t * 30 + i)) * 4; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + 14 + i * 3); ctx.stroke(); }
   }
   function glove(x, y, r) {
     ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.6;
