@@ -17,7 +17,7 @@
     get(k, d) { try { const v = localStorage.getItem('p34nut.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('p34nut.' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
   };
-  const settings = { grain: store.get('grain', true), sound: store.get('sound', true) };
+  const settings = { grain: store.get('grain', true), sound: store.get('sound', true), music: store.get('music', true) };
 
   // ---------- helpers ----------
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -83,7 +83,48 @@
   function audioInit() {
     if (actx) { if (actx.state === 'suspended') actx.resume().catch(() => {}); return; }
     try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
+    decodeMusic();
   }
+
+  // ---------- music (level track, looped gaplessly with WebAudio) ----------
+  const music = { raw: null, buf: null, src: null, gain: null, want: false, loopStart: 0, loopEnd: 0 };
+  fetch('sound/level.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(b => { music.raw = b; decodeMusic(); }).catch(() => {});
+  function decodeMusic() {
+    if (!actx || !music.raw || music.buf || music.decoding) return;
+    music.decoding = true;
+    const done = (buf) => {
+      music.buf = buf;
+      // skip the encoder's silent padding so the loop has no gap
+      const ch = buf.getChannelData(0), th = 0.0015;
+      let a = 0, b = ch.length - 1;
+      while (a < ch.length && Math.abs(ch[a]) < th) a++;
+      while (b > a && Math.abs(ch[b]) < th) b--;
+      music.loopStart = a / buf.sampleRate; music.loopEnd = (b + 1) / buf.sampleRate;
+      if (music.want) playMusic();
+    };
+    const p = actx.decodeAudioData(music.raw.slice(0), done, () => { music.decoding = false; });
+    if (p && p.catch) p.catch(() => { music.decoding = false; });
+  }
+  function playMusic() {
+    music.want = true;
+    if (!actx || !music.buf || !settings.music) return;
+    stopMusic(0);
+    if (!music.gain) { music.gain = actx.createGain(); music.gain.connect(actx.destination); }
+    const t = actx.currentTime;
+    music.gain.gain.cancelScheduledValues(t); music.gain.gain.setValueAtTime(0.0001, t); music.gain.gain.exponentialRampToValueAtTime(0.5, t + 0.6);
+    const s = actx.createBufferSource(); s.buffer = music.buf; s.loop = true;
+    s.loopStart = music.loopStart; s.loopEnd = music.loopEnd;
+    s.connect(music.gain); s.start(t, music.loopStart);
+    music.src = s;
+  }
+  function stopMusic(fade) {
+    if (!music.src) return;
+    const s = music.src; music.src = null;
+    const t = actx.currentTime;
+    if (fade) { music.gain.gain.cancelScheduledValues(t); music.gain.gain.setValueAtTime(music.gain.gain.value, t); music.gain.gain.linearRampToValueAtTime(0, t + fade); }
+    try { s.stop(t + (fade || 0)); } catch (e) { /* already stopped */ }
+  }
+  function endMusic() { music.want = false; stopMusic(1.5); }
   let noiseBuf = null;
   function sfx(type) {
     if (!actx || !settings.sound) return;
@@ -175,9 +216,9 @@
 
   // ---------- UI wiring ----------
   const menu = document.getElementById('menu'), pauseBtn = document.getElementById('pauseBtn');
-  const mGrain = document.getElementById('mGrain'), mSound = document.getElementById('mSound');
+  const mGrain = document.getElementById('mGrain'), mSound = document.getElementById('mSound'), mMusic = document.getElementById('mMusic');
   const touchUI = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-  function syncMenu() { mGrain.textContent = 'Film grain: ' + (settings.grain ? 'on' : 'off'); mSound.textContent = 'Sound: ' + (settings.sound ? 'on' : 'off'); }
+  function syncMenu() { mGrain.textContent = 'Film grain: ' + (settings.grain ? 'on' : 'off'); mSound.textContent = 'Sound effects: ' + (settings.sound ? 'on' : 'off'); mMusic.textContent = 'Music: ' + (settings.music ? 'on' : 'off'); }
   function showControls(on) {
     pad.style.display = on && touchUI ? 'block' : 'none';
     document.getElementById('btns').style.display = on && touchUI ? 'block' : 'none';
@@ -185,14 +226,18 @@
     pauseBtn.style.display = on ? 'block' : 'none';
   }
   function togglePause(force) {
-    if (game.mode === 'play' || (force === true && game.mode === 'play')) { game.mode = 'paused'; menu.style.display = 'flex'; syncMenu(); document.getElementById('mResume').focus(); }
-    else if (game.mode === 'paused' && force !== true) { game.mode = 'play'; menu.style.display = 'none'; }
+    if (game.mode === 'play') { game.mode = 'paused'; menu.style.display = 'flex'; syncMenu(); document.getElementById('mResume').focus(); if (actx) actx.suspend().catch(() => {}); }
+    else if (game.mode === 'paused' && force !== true) { game.mode = 'play'; menu.style.display = 'none'; if (actx) actx.resume().catch(() => {}); }
   }
   pauseBtn.addEventListener('click', () => togglePause());
   document.getElementById('mResume').addEventListener('click', () => togglePause());
-  document.getElementById('mRestart').addEventListener('click', () => { menu.style.display = 'none'; newGame(); });
+  document.getElementById('mRestart').addEventListener('click', () => { menu.style.display = 'none'; if (actx) actx.resume().catch(() => {}); newGame(); });
   mGrain.addEventListener('click', () => { settings.grain = !settings.grain; store.set('grain', settings.grain); syncMenu(); });
   mSound.addEventListener('click', () => { settings.sound = !settings.sound; store.set('sound', settings.sound); syncMenu(); });
+  mMusic.addEventListener('click', () => {
+    settings.music = !settings.music; store.set('music', settings.music); syncMenu();
+    if (settings.music) { if (music.want) playMusic(); } else stopMusic(0.2);
+  });
 
   // ---------- world ----------
   const DEFS = {
@@ -233,6 +278,7 @@
     Object.assign(game, { mode: 'play', t: 0, camX: 0, shake: 0, hitstop: 0, wave: 0, locked: false, spawnQ: [], spawnT: 0,
       enemies: [], fx: [], pickups: [], score: 0, lives: 3, goT: 0, msg: 'Stage 1: the park', msgT: 2.2, lastHit: null, overT: 0 });
     showControls(true);
+    playMusic();
   }
   function startFromScreen() {
     if (game.mode === 'title' || ((game.mode === 'over' || game.mode === 'clear') && game.overT > 1.2)) newGame();
@@ -370,7 +416,7 @@
         if (p.t > (p.hp <= 0 ? 1.3 : 0.75)) {
           if (p.hp <= 0) {
             game.lives--;
-            if (game.lives <= 0) { game.mode = 'over'; game.overT = 0; showControls(false); return; }
+            if (game.lives <= 0) { game.mode = 'over'; game.overT = 0; showControls(false); endMusic(); return; }
             p.hp = 100; p.inv = 2.2; game.msg = 'Get up, P34NUT!'; game.msgT = 1.4;
             for (const e of game.enemies) if (Math.abs(e.x - p.x) < 140 && e.hp > 0) { e.state = 'air'; e.vy = 160; e.vx = Math.sign(e.x - p.x || 1) * 200; e.y = 1; e.role = 'wait'; }
           }
@@ -493,7 +539,7 @@
     } else game.goT = Math.max(0, game.goT - dt);
     if (game.wave >= WAVES.length && !game.locked) {
       game.endT = (game.endT || 0) + dt;
-      if (game.endT > 1.6) { game.mode = 'clear'; game.overT = 0; showControls(false); game.score += game.lives * 500; }
+      if (game.endT > 1.6) { game.mode = 'clear'; game.overT = 0; showControls(false); game.score += game.lives * 500; endMusic(); }
     }
   }
 
@@ -833,5 +879,5 @@
     }
   })();
 
-  window.P34 = { game, get player() { return player; }, input, press, newGame, DEFS };
+  window.P34 = { game, get player() { return player; }, input, press, newGame, DEFS, music, get actx() { return actx; } };
 })();
