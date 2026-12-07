@@ -37,6 +37,7 @@ art/scene/            trees and rocks extracted from the park scene in p34nut.sv
 art/*.jpg             reference images
 sound/level.mp3       level music: "Glider" (loops during the stage)
 sound/last-dungeon.mp3  previous level track, kept for later (e.g. boss music)
+sound/sound_fx/        recorded sound effects (fly-kick.mp3 plays on the jump kick)
 sound/title.mp3       title music (made from the .wav original in sound/)
 ```
 

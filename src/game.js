@@ -84,6 +84,28 @@
     if (actx) { if (actx.state === 'suspended') actx.resume().catch(() => {}); return; }
     try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
     decodeMusic();
+    decodeSamples();
+  }
+
+  // ---------- recorded sound effects (sound/sound_fx) ----------
+  // name -> file; a sample, once loaded, replaces the synth sound of the same name
+  const SAMPLES = { flykick: { url: 'sound/sound_fx/fly-kick.mp3', vol: 0.9 } };
+  for (const sm of Object.values(SAMPLES)) fetch(sm.url).then(r => r.ok ? r.arrayBuffer() : null).then(b => { sm.raw = b; decodeSamples(); }).catch(() => {});
+  function decodeSamples() {
+    if (!actx) return;
+    for (const sm of Object.values(SAMPLES)) {
+      if (!sm.raw || sm.buf || sm.decoding) continue;
+      sm.decoding = true;
+      const p = actx.decodeAudioData(sm.raw.slice(0), (b) => { sm.buf = b; }, () => { sm.decoding = false; });
+      if (p && p.catch) p.catch(() => { sm.decoding = false; });
+    }
+  }
+  function playSample(name) {
+    const sm = SAMPLES[name];
+    if (!actx || !sm || !sm.buf || !settings.sound) return false;
+    const src = actx.createBufferSource(), g = actx.createGain();
+    src.buffer = sm.buf; g.gain.value = sm.vol; src.connect(g); g.connect(actx.destination); src.start();
+    return true;
   }
 
   // ---------- music (title + level tracks, looped gaplessly with WebAudio) ----------
@@ -135,6 +157,7 @@
   let noiseBuf = null;
   function sfx(type) {
     if (!actx || !settings.sound) return;
+    if (playSample(type)) return;
     const t = actx.currentTime;
     const out = actx.createGain(); out.connect(actx.destination);
     const tone = (wave, f0, f1, dur, vol) => {
@@ -152,7 +175,7 @@
       s.connect(bp); bp.connect(g); g.connect(out); s.start(t); s.stop(t + dur + 0.02);
     };
     switch (type) {
-      case 'whoosh': noise(0.12, 0.18, 900, 3000); break;
+      case 'whoosh': case 'flykick': noise(0.12, 0.18, 900, 3000); break;
       case 'hit': tone('sine', 170, 55, 0.13, 0.5); noise(0.05, 0.25, 2500, 900); break;
       case 'heavy': tone('sine', 120, 38, 0.24, 0.6); noise(0.1, 0.35, 1800, 300); break;
       case 'jump': tone('square', 260, 620, 0.12, 0.05); break;
@@ -319,7 +342,7 @@
     const a = ATTACKS[name];
     player.atk = { name, a, id: ++atkId, hits: new Set() };
     player.t = 0;
-    sfx('whoosh');
+    sfx(name === 'jkick' ? 'flykick' : 'whoosh');
   }
 
   function hurtEnemy(e, dmg, heavy, dir) {
@@ -938,5 +961,5 @@
     }
   })();
 
-  window.P34 = { game, get player() { return player; }, input, press, newGame, DEFS, music, get actx() { return actx; } };
+  window.P34 = { SAMPLES, game, get player() { return player; }, input, press, newGame, DEFS, music, get actx() { return actx; } };
 })();
