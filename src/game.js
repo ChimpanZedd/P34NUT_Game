@@ -92,6 +92,7 @@
   const SAMPLES = {
     flykick: { url: 'sound/sound_fx/fly-kick.mp3', vol: 0.9 },
     superpunch: { url: 'sound/sound_fx/flying-punch.mp3', vol: 0.9 },
+    winner: { url: 'sound/sound_fx/youre-winner.mp3', vol: 1 },
   };
   for (const sm of Object.values(SAMPLES)) fetch(sm.url).then(r => r.ok ? r.arrayBuffer() : null).then(b => { sm.raw = b; decodeSamples(); }).catch(() => {});
   function decodeSamples() {
@@ -189,6 +190,7 @@
       case 'pickup': tone('triangle', 520, 1040, 0.12, 0.12); setTimeout(() => sfx('pickup2'), 90); break;
       case 'pickup2': tone('triangle', 780, 1560, 0.14, 0.1); break;
       case 'go': tone('square', 440, 440, 0.08, 0.04); break;
+      case 'winner': tone('triangle', 520, 1040, 0.3, 0.15); break;
     }
   }
 
@@ -585,7 +587,7 @@
     } else game.goT = Math.max(0, game.goT - dt);
     if (game.wave >= WAVES.length && !game.locked) {
       game.endT = (game.endT || 0) + dt;
-      if (game.endT > 1.6) { game.mode = 'clear'; game.overT = 0; showControls(false); game.score += game.lives * 500; endMusic(); }
+      if (game.endT > 1.6) { game.mode = 'clear'; game.overT = 0; showControls(false); game.score += game.lives * 500; endMusic(); setTimeout(() => sfx('winner'), 300); }
     }
   }
 
