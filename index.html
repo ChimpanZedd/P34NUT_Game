@@ -41,6 +41,10 @@ html,body{margin:0;height:100%;background:#111;color:var(--ink);overflow:hidden;
 #bPunch.on{background:#8a0000}
 #bKick{right:94px;bottom:0}
 #bJump{right:52px;bottom:94px}
+#bSuper{right:136px;bottom:96px;width:62px;height:62px;font-size:13px;background:#4a4a4a;color:#8a8a8a;opacity:.55}
+#bSuper.ready{background:#ffd23a;color:#111;opacity:1;animation:superPulse .35s infinite alternate}
+#bSuper.ready.on{background:#c9a21f}
+@keyframes superPulse{to{box-shadow:0 4px 0 rgba(0,0,0,.55),0 0 18px 6px rgba(255,210,58,.75)}}
 #hint{left:50%;bottom:10px;transform:translateX(-50%);font:13px/1.3 system-ui,sans-serif;color:rgba(255,255,255,.7);white-space:nowrap;display:none}
 #menu{inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:5}
 #menu .card{background:#e8e8e8;color:#111;border:4px solid #000;border-radius:18px;padding:22px 26px;min-width:250px;text-align:center;box-shadow:0 8px 0 #000}
@@ -64,8 +68,9 @@ html,body{margin:0;height:100%;background:#111;color:var(--ink);overflow:hidden;
   <button class="b" id="bJump" data-k="jump" aria-label="Jump">JUMP</button>
   <button class="b" id="bKick" data-k="kick" aria-label="Kick">KICK</button>
   <button class="b" id="bPunch" data-k="punch" aria-label="Punch">PUNCH</button>
+  <button class="b" id="bSuper" data-k="super" aria-label="Super mode">SUPER</button>
 </div>
-<div id="hint" class="ui">Move: arrows / WASD · Jump: J · Punch: K · Kick: L · Pause: P</div>
+<div id="hint" class="ui">Move: arrows / WASD · Jump: J · Punch: K · Kick: L · Super: O · Pause: P</div>
 <div id="menu" class="ui" role="dialog" aria-label="Paused">
   <div class="card">
     <h2>Paused</h2>
