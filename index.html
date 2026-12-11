@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#111;color:var(--ink);overflow:hidden;
 #pad .r{top:64px;right:8px;border-left:14px solid #fff;border-right:0}
 #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#e9e9e9;
   border:3px solid #000;box-shadow:0 3px 0 rgba(0,0,0,.5);transition:transform .05s}
-#btns{right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:210px;height:170px;display:none}
+#btns{right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:210px;height:230px;display:none}
 .b{position:absolute;width:74px;height:74px;border-radius:50%;border:3px solid #000;background:#ececec;color:#111;
   font:15px/1 "Luckiest Guy",Impact,sans-serif;letter-spacing:.02em;box-shadow:0 4px 0 rgba(0,0,0,.55);touch-action:none;padding:0}
 .b.on{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.55);background:#bdbdbd}
@@ -44,6 +44,8 @@ html,body{margin:0;height:100%;background:#111;color:var(--ink);overflow:hidden;
 #bSuper{right:136px;bottom:96px;width:62px;height:62px;font-size:13px;background:#4a4a4a;color:#8a8a8a;opacity:.55}
 #bSuper.ready{background:#ffd23a;color:#111;opacity:1;animation:superPulse .35s infinite alternate}
 #bSuper.ready.on{background:#c9a21f}
+#bBanana{right:142px;bottom:168px;width:56px;height:56px;font-size:11px;background:#f2d43a;color:#111;display:none}
+#bBanana.on{background:#c9ab22}
 @keyframes superPulse{to{box-shadow:0 4px 0 rgba(0,0,0,.55),0 0 18px 6px rgba(255,210,58,.75)}}
 #hint{left:50%;bottom:10px;transform:translateX(-50%);font:13px/1.3 system-ui,sans-serif;color:rgba(255,255,255,.7);white-space:nowrap;display:none}
 #menu{inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:5}
@@ -69,8 +71,9 @@ html,body{margin:0;height:100%;background:#111;color:var(--ink);overflow:hidden;
   <button class="b" id="bKick" data-k="kick" aria-label="Kick">KICK</button>
   <button class="b" id="bPunch" data-k="punch" aria-label="Punch">PUNCH</button>
   <button class="b" id="bSuper" data-k="super" aria-label="Super mode">SUPER</button>
+  <button class="b" id="bBanana" data-k="banana" aria-label="Banana boomerang">BANANA</button>
 </div>
-<div id="hint" class="ui">Move: arrows / WASD · Jump: J · Punch: K · Kick: L · Super: O · Pause: P</div>
+<div id="hint" class="ui">Move: arrows / WASD · Jump: J · Punch: K · Kick: L · Super: O · Banana: B · Pause: P</div>
 <div id="menu" class="ui" role="dialog" aria-label="Paused">
   <div class="card">
     <h2>Paused</h2>

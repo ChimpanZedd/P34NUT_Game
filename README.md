@@ -9,17 +9,24 @@ The game is grayscale like an old 1930s cartoon, with film grain on. The Wicksex
 | Action | Phone | Keyboard |
 |---|---|---|
 | Move (left/right, up/down the path) | D-pad | Arrow keys / WASD |
+| Dash (you can punch or kick mid-dash without slowing down) | Flick the D-pad twice the same way | Double-tap a direction |
 | Jump | **JUMP** | J or Space |
 | Punch (press 3× for a combo) | **PUNCH** | K or Z |
 | Kick | **KICK** | L or X |
 | Superman punch (jump, then punch) | **JUMP** → **PUNCH** | J → K |
 | Jump kick (jump, then kick) | **JUMP** → **KICK** | J → L |
 | Super mode (when the energy bar is full) | **SUPER** | O or C |
+| Banana boomerang (once unlocked) | **BANANA** | B |
 | Pause | **II** button | P or Esc |
 
 - Clear each wave of Wicksextra, then follow the **GO ➜** arrow.
 - Peanuts dropped by defeated enemies heal 20 HP.
-- You have 3 lives. Beat all 5 waves, then the boss, to clear the stage.
+- You have **one life**. Beat all 5 waves, then the boss, to clear the stage. If you go down, it's back to the start.
+
+- You can punch and kick while walking.
+
+### Secret bananas
+Three bananas are hidden in the park. They only show up when you're right next to them, though each one glints now and then. Find all three to unlock the **banana boomerang**: a one-time throw that flies out, curves back to you, and hits everything in its path (once going out, once coming back) for 10× the damage of the superman punch.
 
 ### Energy and super mode
 - The thin bar under your health fills with every hit you land (15 clean hits fill it).
@@ -28,7 +35,10 @@ The game is grayscale like an old 1930s cartoon, with film grain on. The Wicksex
 
 ### The Wicksextra mob
 - **Runt:** small, fast, bright red. It lunges in quickly.
-- **Wicksextra:** the standard size.
+- **Wicksextra** come in three colours:
+  - **Red:** fights up close with its claws.
+  - **Yellow:** keeps its distance, lines up with you and throws claws. Jump them, step aside, or punch them away.
+  - **Purple:** marks a circle on the ground under you and calls down purple lightning a moment later. Get out of the circle.
 - **Brute:** big, slow, dark red. Jabs don't stagger it, and its swipe knocks you down.
 - **The Big Wicksextra (boss):** waits at the end of the park. It throws claws from range (jump over them, step out of their line, or punch them away), lowers its head and charges with a headbutt (it's dazed if it hits the edge of the screen), and swipes up close. At half health it gets faster and throws three claws at once.
 
